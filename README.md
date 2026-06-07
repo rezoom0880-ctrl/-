@@ -102,10 +102,22 @@ const firebaseConfig = {
 
 ## GitHub / Vercel への公開
 
-1. このフォルダを GitHub リポジトリに追加します。
-2. `index.html`, `style.css`, `app.js`, `README.md` をコミットしてプッシュします。
-3. Vercel で新しいプロジェクトを作成し、GitHub リポジトリを接続します。
-4. ビルド設定は不要です。デフォルトの静的サイトとしてデプロイできます。
+### GitHub リポジトリ
+
+✅ **完了**: https://github.com/rezoom0880-ctrl/hakoniwa
+
+### Vercel デプロイ
+
+✅ **完了**: Vercel ダッシュボードで `hakoniwa` プロジェクトにアクセスしてライブ URL を確認してください。
+
+デフォルト設定で自動デプロイされるため、今後 GitHub にプッシュすると自動更新されます。
+
+## セットアップチェックリスト
+
+- [x] GitHub リポジトリ作成・プッシュ
+- [x] Vercel にデプロイ
+- [ ] Firebase config を `app.js` に設定
+- [ ] ゲーム動作確認（2 ブラウザで対戦）
 
 ## ファイル
 
