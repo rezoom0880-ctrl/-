@@ -27,16 +27,22 @@
       <div class="connection-grid">
         <div class="connection-card">
           <h3>Firebase ルーム</h3>
+          <div class="button-row">
+            <button id="get-room-id">ルームID取得</button>
+            <button id="create-room">ルーム作成</button>
+          </div>
+          <div class="info-row">
+            <span id="room-code">ルームID: —</span>
+          </div>
+        </div>
+        <div class="connection-card">
+          <h3>既存ルームに参加</h3>
           <div class="input-row">
             <label for="room-id">ルームID</label>
             <input id="room-id" placeholder="例: ABC123" />
           </div>
           <div class="button-row">
-            <button id="create-room">ルーム作成</button>
             <button id="join-room">参加</button>
-          </div>
-          <div class="info-row">
-            <span id="room-code">ルームID: —</span>
           </div>
         </div>
         <div class="connection-card">

@@ -28,6 +28,7 @@ const setupGrid = document.getElementById("setup-grid");
 const guessGrid = document.getElementById("guess-grid");
 const selectedPosition = document.getElementById("selected-position");
 const resetButton = document.getElementById("reset-position");
+const getRoomIdButton = document.getElementById("get-room-id");
 const createRoomButton = document.getElementById("create-room");
 const joinRoomButton = document.getElementById("join-room");
 const roomIdInput = document.getElementById("room-id");
@@ -50,8 +51,8 @@ let answerUnsubscribe = null;
 let candidateUnsubscribe = null;
 let localCandidatesRef = null;
 let awaitingReady = false;
-let myReady = false;
-let peerReady = false;
+let myRematchReady = false;
+let peerRematchReady = false;
 
 function log(message) {
   const line = document.createElement("div");
@@ -94,14 +95,6 @@ function choosePosition(index) {
   myPosition = index;
   selectedPosition.textContent = `${index + 1} 番のマス`;
   renderSetupBoard();
-  // If we're in a rematch ready phase, notify peer about our ready position
-  if (isConnected && awaitingReady && dataChannel && dataChannel.readyState === "open") {
-    myReady = true;
-    dataChannel.send(JSON.stringify({ type: "ready", position: myPosition }));
-    log("自分の位置を選択しました。相手を待っています...");
-    // If peer was already ready, start the match
-    if (peerReady) startMatch();
-  }
 }
 
 function resetSelection() {
@@ -117,7 +110,8 @@ function updateStatus() {
 }
 
 function setButtonsState() {
-  createRoomButton.disabled = myPosition === null || isConnected;
+  getRoomIdButton.disabled = myPosition === null || isConnected;
+  createRoomButton.disabled = myPosition === null || isConnected || !roomId;
   joinRoomButton.disabled = myPosition === null || isConnected;
   roomIdInput.disabled = isConnected;
 }
@@ -207,31 +201,33 @@ function startMatch() {
   guessState = new Array(9).fill(null);
   renderGuessBoard();
   awaitingReady = false;
-  myReady = false;
-  peerReady = false;
+  myRematchReady = false;
+  peerRematchReady = false;
   canAct = true;
   myTurn = isHost;
   gameStatus.textContent = myTurn ? "あなたのターン" : "相手のターン";
   log("マッチしました。試合を開始します。");
   rematchButton.disabled = true;
   updateStatus();
+  // ページトップへスクロール
+  window.scrollTo(0, 0);
 }
 
 function handleRemoteMessage(message) {
   if (message.type === "rematch-request") {
     log("相手が再試合を提案しました。位置を選択してください。");
     awaitingReady = true;
-    myReady = false;
-    peerReady = false;
+    myRematchReady = false;
+    peerRematchReady = true;
     rematchButton.disabled = true;
     return;
   }
 
-  if (message.type === "ready") {
-    peerReady = true;
-    log("相手が位置を選択しました。");
-    // If we already chose our position, start
-    if (myReady) startMatch();
+  if (message.type === "rematch-ready") {
+    peerRematchReady = true;
+    log("相手が再試合ボタンを押しました。");
+    // 両者が押していたら開始
+    if (myRematchReady && myPosition !== null) startMatch();
     return;
   }
 
@@ -278,6 +274,14 @@ function randomRoomId() {
   return Math.random().toString(36).slice(2, 8).toUpperCase();
 }
 
+async function getNewRoomId() {
+  roomId = randomRoomId();
+  roomIdInput.value = "";
+  roomCodeText.textContent = `ルームID: ${roomId}`;
+  log(`ルームID ${roomId} を生成しました。ルーム作成ボタンを押してください。`);
+  createRoomButton.disabled = false;
+}
+
 function listenForAnswer(roomId) {
   const answerRef = ref(db, `rooms/${roomId}/answer`);
   answerUnsubscribe = onValue(answerRef, async (snapshot) => {
@@ -306,10 +310,12 @@ async function createRoom() {
     return;
   }
 
+  if (!roomId) {
+    alert("先にルームIDを取得してください。");
+    return;
+  }
+
   isHost = true;
-  roomId = randomRoomId();
-  roomIdInput.value = roomId;
-  roomCodeText.textContent = `ルームID: ${roomId}`;
 
   createPeerConnection();
   dataChannel = peerConnection.createDataChannel("game");
@@ -329,7 +335,7 @@ async function createRoom() {
   });
 
   listenForAnswer(roomId);
-  log(`ルーム ${roomId} を作成しました。相手にルームIDを共有してください。`);
+  log(`ルーム ${roomId} を作成してFirebaseに登録しました。相手にルームIDを共有してください。`);
   setButtonsState();
 }
 
@@ -377,6 +383,7 @@ async function joinRoom() {
 
 function attachEvents() {
   resetButton.addEventListener("click", resetSelection);
+  getRoomIdButton.addEventListener("click", getNewRoomId);
   createRoomButton.addEventListener("click", createRoom);
   joinRoomButton.addEventListener("click", joinRoom);
   roomIdInput.addEventListener("input", setButtonsState);
@@ -385,13 +392,18 @@ function attachEvents() {
       log("相手と接続されていません。");
       return;
     }
-    // propose rematch
-    dataChannel.send(JSON.stringify({ type: "rematch-request" }));
-    awaitingReady = true;
-    myReady = false;
-    peerReady = false;
+    if (myPosition === null) {
+      log("先に位置を選択してください。");
+      return;
+    }
+    // 再試合準備開始
+    myRematchReady = true;
+    dataChannel.send(JSON.stringify({ type: "rematch-ready" }));
+    log("再試合ボタンを押しました。相手を待っています...");
     rematchButton.disabled = true;
-    log("再試合を提案しました。位置を選択してください。");
+    awaitingReady = true;
+    // 相手も既に押していたら開始
+    if (peerRematchReady) startMatch();
   });
 }
 
