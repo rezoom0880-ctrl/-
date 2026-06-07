@@ -35,6 +35,7 @@ const roomCodeText = document.getElementById("room-code");
 const connectionStatus = document.getElementById("connection-status");
 const gameStatus = document.getElementById("game-status");
 const logArea = document.getElementById("log");
+const rematchButton = document.getElementById("rematch");
 
 let myPosition = null;
 let peerConnection = null;
@@ -48,6 +49,9 @@ let roomId = "";
 let answerUnsubscribe = null;
 let candidateUnsubscribe = null;
 let localCandidatesRef = null;
+let awaitingReady = false;
+let myReady = false;
+let peerReady = false;
 
 function log(message) {
   const line = document.createElement("div");
@@ -86,10 +90,18 @@ function renderGuessBoard() {
 }
 
 function choosePosition(index) {
-  if (isConnected) return;
+  if (isConnected && !awaitingReady) return;
   myPosition = index;
   selectedPosition.textContent = `${index + 1} 番のマス`;
   renderSetupBoard();
+  // If we're in a rematch ready phase, notify peer about our ready position
+  if (isConnected && awaitingReady && dataChannel && dataChannel.readyState === "open") {
+    myReady = true;
+    dataChannel.send(JSON.stringify({ type: "ready", position: myPosition }));
+    log("自分の位置を選択しました。相手を待っています...");
+    // If peer was already ready, start the match
+    if (peerReady) startMatch();
+  }
 }
 
 function resetSelection() {
@@ -169,6 +181,8 @@ function setupDataChannel() {
     if (isHost) {
       log("ホストは先攻です。");
     }
+    // 初回接続でマッチしたことを明示
+    log("マッチしました — 対戦を開始できます。");
     updateStatus();
     renderGuessBoard();
     setButtonsState();
@@ -188,7 +202,39 @@ function setupDataChannel() {
   };
 }
 
+function startMatch() {
+  // reset state for a new match
+  guessState = new Array(9).fill(null);
+  renderGuessBoard();
+  awaitingReady = false;
+  myReady = false;
+  peerReady = false;
+  canAct = true;
+  myTurn = isHost;
+  gameStatus.textContent = myTurn ? "あなたのターン" : "相手のターン";
+  log("マッチしました。試合を開始します。");
+  rematchButton.disabled = true;
+  updateStatus();
+}
+
 function handleRemoteMessage(message) {
+  if (message.type === "rematch-request") {
+    log("相手が再試合を提案しました。位置を選択してください。");
+    awaitingReady = true;
+    myReady = false;
+    peerReady = false;
+    rematchButton.disabled = true;
+    return;
+  }
+
+  if (message.type === "ready") {
+    peerReady = true;
+    log("相手が位置を選択しました。");
+    // If we already chose our position, start
+    if (myReady) startMatch();
+    return;
+  }
+
   if (message.type === "guess") {
     const hit = message.index === myPosition;
     dataChannel.send(JSON.stringify({ type: "guessResult", index: message.index, hit }));
@@ -197,6 +243,7 @@ function handleRemoteMessage(message) {
       gameStatus.textContent = "相手の勝利です。";
       canAct = false;
       renderGuessBoard();
+      rematchButton.disabled = false;
       return;
     }
     myTurn = true;
@@ -211,6 +258,7 @@ function handleRemoteMessage(message) {
       gameStatus.textContent = "あなたの勝利です！";
       canAct = false;
       renderGuessBoard();
+      rematchButton.disabled = false;
       return;
     }
     myTurn = false;
@@ -304,7 +352,8 @@ async function joinRoom() {
   const roomSnapshot = await get(ref(db, `rooms/${roomId}`));
   const roomData = roomSnapshot.val();
   if (!roomData || !roomData.offer) {
-    alert("指定されたルームが存在しないか、ホストがまだ準備できていません。" );
+    gameStatus.textContent = "指定されたルームは存在しませんでした。";
+    log(`ルーム ${roomId} は存在しません。`);
     return;
   }
 
@@ -331,6 +380,19 @@ function attachEvents() {
   createRoomButton.addEventListener("click", createRoom);
   joinRoomButton.addEventListener("click", joinRoom);
   roomIdInput.addEventListener("input", setButtonsState);
+  rematchButton.addEventListener("click", () => {
+    if (!dataChannel || dataChannel.readyState !== "open") {
+      log("相手と接続されていません。");
+      return;
+    }
+    // propose rematch
+    dataChannel.send(JSON.stringify({ type: "rematch-request" }));
+    awaitingReady = true;
+    myReady = false;
+    peerReady = false;
+    rematchButton.disabled = true;
+    log("再試合を提案しました。位置を選択してください。");
+  });
 }
 
 function init() {
