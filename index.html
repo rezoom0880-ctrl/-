@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3×3 爆破バトル</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header>
+      <h1>3×3 爆破バトル</h1>
+      <p>3×3 の戦場で相手の場所を予想して爆破するオンライン対戦ゲームです。</p>
+    </header>
+
+    <section class="panel">
+      <h2>1. 自分の開始位置を選ぶ</h2>
+      <div id="setup-grid" class="grid board"></div>
+      <div class="info-row">
+        <span id="selected-position">未選択</span>
+        <button id="reset-position">やり直す</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2. オンライン接続</h2>
+      <div class="connection-grid">
+        <div class="connection-card">
+          <h3>Firebase ルーム</h3>
+          <div class="input-row">
+            <label for="room-id">ルームID</label>
+            <input id="room-id" placeholder="例: ABC123" />
+          </div>
+          <div class="button-row">
+            <button id="create-room">ルーム作成</button>
+            <button id="join-room">参加</button>
+          </div>
+          <div class="info-row">
+            <span id="room-code">ルームID: —</span>
+          </div>
+        </div>
+        <div class="connection-card">
+          <h3>接続方法</h3>
+          <p>開始位置を選んだら Firebase ルームを作成、または既存のルーム ID で参加してください。</p>
+          <p>ルームID を相手と共有すると、自動で Offer/Answer が交換されます。</p>
+        </div>
+      </div>
+      <p class="note">※ Firebase Realtime Database を使って自動で接続します。</p>
+    </section>
+
+    <section class="panel">
+      <h2>3. ゲーム開始</h2>
+      <div class="status-row">
+        <span id="connection-status">接続待ち...</span>
+        <span id="game-status">準備中</span>
+      </div>
+      <div class="board-wrapper">
+        <div>
+          <h3>相手の推測フィールド</h3>
+          <div id="guess-grid" class="grid board"></div>
+        </div>
+        <div class="legend">
+          <p><span class="cell legend-miss"></span> ミス</p>
+          <p><span class="cell legend-hit"></span> ヒット</p>
+          <p><span class="cell legend-empty"></span> 未推測</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>メッセージ</h2>
+      <div id="log" class="log"></div>
+    </section>
+  </main>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
